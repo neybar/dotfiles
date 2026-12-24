@@ -2,6 +2,25 @@
 
 ## Installation
 
+### Global agent skills
+
+Run `make sync-skills` to install [endsession](skills/endsession/SKILL.md) and
+[refine-bd](skills/refine-bd/SKILL.md) into `~/.agents/skills` and link individual skills from
+`~/.claude/skills` and `~/.grok/skills`. The first directory holds the files. Later
+directories get links. Matching copies are backed up beside the skills directory.
+If a secondary copy differs, sync stops so you can reconcile it. To override the destinations, use a colon-separated list, e.g.
+`make sync-skills SKILL_DIRS="$HOME/.agents/skills:$HOME/.other/skills"`.
+
+Add global skills under `skills/<name>/SKILL.md`. Run `make test-skills` to check the
+installation in a temporary directory. `make install` runs `sync-skills` independently
+of `sync-claude`. Project-only skills stay in `.agents/skills/`.
+
+Run `make test-beads` for read-only checks against the project tracker. Set `BD` to
+a compatible executable if the installed CLI expects a different schema.
+
+Ask your agent to run `refine-bd` with an issue ID or `endsession` when wrapping up.
+For example, use `/endsession` in Claude Code or `$endsession` in Codex.
+
 ### ZSH
 
 The dotfiles use ZSH with [oh-my-zsh](https://ohmyzsh.sh/). To get started, install oh-my-zsh:

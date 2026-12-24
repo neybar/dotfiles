@@ -2,7 +2,7 @@
 # Makefile to copy dotfiles into place
 #
 .PHONY: fetch copy diff diff-long install update clean unlink bootstrap-omz update-omz \
-	sync-agent-sudo install-agent-sudo test-agent-sudo sync-claude sync-iterm sync-fonts sync-terminal
+	sync-agent-sudo install-agent-sudo test-agent-sudo test-beads test-skills sync-skills sync-claude sync-iterm sync-fonts sync-terminal
 
 update: fetch install update-omz
 
@@ -46,6 +46,8 @@ diff:
 		  --exclude "README.md" \
 		  --exclude "CLAUDE.md" \
 		  --exclude "AGENTS.md" \
+		  --exclude "/skills" \
+		  --exclude ".grok" \
 		  --exclude ".agents" \
 		  --exclude ".codex" \
 		  --exclude ".cursor" \
@@ -64,7 +66,7 @@ diff-long:
 	@echo "Detailed diffs for changed dotfiles:"
 	@bash -c 'for file in {,.}*; do \
 	  case "$$file" in \
-	    .|..|.git|.claude|claude|.DS_Store|.gitignore|.gitconfig|.zshrc.local|Brewfile|.osx|Makefile|README.md|CLAUDE.md|AGENTS.md|.agents|.codex|.cursor|.beads|.beads.gate.lock|LICENSE*|oh-my-zsh|zsh_custom|init|agent-sudo|archive|.zshrc) continue ;; \
+	    .|..|.git|.claude|claude|.DS_Store|.gitignore|.gitconfig|.zshrc.local|Brewfile|.osx|Makefile|README.md|CLAUDE.md|AGENTS.md|skills|.grok|.agents|.codex|.cursor|.beads|.beads.gate.lock|LICENSE*|oh-my-zsh|zsh_custom|init|agent-sudo|archive|.zshrc) continue ;; \
 	  esac; \
 	  [ -f "$$file" ] || continue; \
 	  [ -f "$$HOME/$$file" ] || continue; \
@@ -88,6 +90,8 @@ copy:
 		  --exclude "README.md" \
 		  --exclude "CLAUDE.md" \
 		  --exclude "AGENTS.md" \
+		  --exclude "/skills" \
+		  --exclude ".grok" \
 		  --exclude ".agents" \
 		  --exclude ".codex" \
 		  --exclude ".cursor" \
@@ -104,7 +108,7 @@ copy:
 	@[ -f ~/.zshrc.local ] || cp $(CURDIR)/.zshrc.local ~/.zshrc.local
 	@ln -sfn $(CURDIR)/.zshrc ~/.zshrc
 
-install: copy bootstrap-omz sync-agent-sudo sync-claude sync-iterm sync-fonts sync-terminal
+install: copy bootstrap-omz sync-agent-sudo sync-skills sync-claude sync-iterm sync-fonts sync-terminal
 	# @/bin/zsh ~/.zshrc
 	@if command -v vim >/dev/null 2>&1; then \
 		echo "vim: updating plugins"; \
@@ -179,13 +183,89 @@ sync-terminal:
 # If you change the layout with `npx ccstatusline`, copy it back into the repo.
 CLAUDE_DIR ?= $(HOME)/.claude
 CCSTATUSLINE_DIR ?= $(HOME)/.config/ccstatusline
+AGENTS_DIR ?= $(HOME)/.agents
+GROK_DIR ?= $(HOME)/.grok
+
+# Colon-separated so paths can include spaces.
+export SKILL_DIRS ?= $(AGENTS_DIR)/skills:$(CLAUDE_DIR)/skills:$(GROK_DIR)/skills
+
+sync-skills:
+	@set -eu; set -f; IFS=:; test -n "$$SKILL_DIRS"; \
+	set -- $$SKILL_DIRS; set +f; unset IFS; \
+	primary=$$1; shift; test -n "$$primary"; \
+	mkdir -p "$$primary"; primary=$$(cd "$$primary" && pwd -P); \
+	for src in skills/*; do \
+		test -f "$$src/SKILL.md"; \
+		if [ -L "$$primary/$${src##*/}" ]; then echo "Primary skill must be a directory: $$src" >&2; exit 1; fi; \
+	done; \
+	rsync -ac skills/ "$$primary/"; \
+	for dest do \
+		test -n "$$dest"; mkdir -p "$$dest"; \
+		for src in skills/*; do \
+			name=$$(basename "$$src"); target="$$primary/$$name"; link="$$dest/$$name"; \
+			if [ "$$link" -ef "$$target" ]; then continue; fi; \
+			if [ -L "$$link" ]; then echo "Unexpected link at $$link" >&2; exit 1; fi; \
+			if [ -e "$$link" ]; then \
+				diff -qr "$$target" "$$link" || { echo "Resolve local differences in $$link before syncing" >&2; exit 1; }; \
+				backup=$$(mktemp -d "$$dest/../skills-backup.XXXXXX"); \
+				mv "$$link" "$$backup/"; echo "Saved $$name in $$backup"; \
+			fi; \
+			ln -s "$$target" "$$link"; \
+		done; \
+	done
+
+# Exercise the same project queries used by both skills without changing issues.
+BD ?= bd
+test-beads:
+	@set -eu; \
+	check_bd() { "$(BD)" --readonly "$$@" >/dev/null; }; \
+	check_bd prime; \
+	check_bd ready --json; \
+	check_bd list --sort created --limit 1 --brief --json; \
+	check_bd memories skills; \
+	check_bd search skills --json; \
+	check_bd show dotfiles-br8 --json; \
+	check_bd list --parent dotfiles-br8 --all --json; \
+	check_bd label list dotfiles-br8; \
+	check_bd dep list dotfiles-br8 --json; \
+	check_bd dep tree dotfiles-br8; \
+	check_bd dep cycles; \
+	echo "Beads read checks passed"
+
+test-skills:
+	@set -eu; \
+	tmp=$$(mktemp -d); \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	for root in .agents .claude .grok; do \
+		mkdir -p "$$tmp/$$root/skills/endsession"; \
+		cp skills/endsession/SKILL.md "$$tmp/$$root/skills/endsession/"; \
+		touch "$$tmp/$$root/skills/unrelated"; \
+	done; \
+	echo stale > "$$tmp/.agents/skills/endsession/SKILL.md"; \
+	for pass in 1 2; do \
+		$(MAKE) sync-skills SKILL_DIRS="$$tmp/.agents/skills:$$tmp/.claude/skills:$$tmp/.grok/skills"; \
+		for root in .agents .claude .grok; do \
+			for skill in skills/*; do \
+				test -f "$$skill/SKILL.md"; \
+				[ "$$root" = .agents ] || test -L "$$tmp/$$root/$$skill"; \
+				diff -r "$$skill" "$$tmp/$$root/$$skill"; \
+			done; \
+			test -f "$$tmp/$$root/skills/unrelated"; \
+			test ! -e "$$tmp/$$root/skills/beads"; \
+		done; \
+	done; \
+	$(MAKE) sync-skills SKILL_DIRS="$$tmp/another agent"; \
+	diff -r skills "$$tmp/another agent"; \
+	mkdir -p "$$tmp/conflict/endsession"; echo local > "$$tmp/conflict/endsession/custom"; \
+	if $(MAKE) sync-skills SKILL_DIRS="$$tmp/.agents/skills:$$tmp/conflict" >/dev/null 2>&1; then exit 1; fi; \
+	grep -qx local "$$tmp/conflict/endsession/custom"
+
 sync-claude:
 	@if ! command -v jq >/dev/null 2>&1; then \
 		echo "\033[0;31mclaude: skipped, jq not installed (brew install jq / apt install jq), then make sync-claude\033[0m"; \
 		exit 0; \
 	fi; \
-	mkdir -p "$(CLAUDE_DIR)/skills"; \
-	rsync -a claude/skills/ "$(CLAUDE_DIR)/skills/"; \
+	mkdir -p "$(CLAUDE_DIR)"; \
 	cp claude/statusline.sh "$(CLAUDE_DIR)/statusline.sh"; \
 	mkdir -p "$(CCSTATUSLINE_DIR)"; \
 	[ ! -f "$(CCSTATUSLINE_DIR)/settings.json" ] || cp "$(CCSTATUSLINE_DIR)/settings.json" "$(CCSTATUSLINE_DIR)/settings.json.prev"; \
@@ -198,7 +278,7 @@ sync-claude:
 	cp "$(CLAUDE_DIR)/settings.json" "$(CLAUDE_DIR)/settings.json.prev"; \
 	if jq -s 'reduce .[] as $$f ({}; . * $$f)' "$(CLAUDE_DIR)/settings.json" $$files > "$(CLAUDE_DIR)/settings.json.new"; then \
 		mv "$(CLAUDE_DIR)/settings.json.new" "$(CLAUDE_DIR)/settings.json"; \
-		echo "claude: settings and skills synced"; \
+		echo "claude: settings synced"; \
 	else \
 		rm -f "$(CLAUDE_DIR)/settings.json.new"; \
 		echo "\033[0;31mclaude: merge failed (is $(CLAUDE_DIR)/settings.json valid JSON?); left unchanged\033[0m"; \
