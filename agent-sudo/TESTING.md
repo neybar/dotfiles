@@ -477,7 +477,7 @@ The Apple Silicon Mac covered the probe, tests, dialog, shim, tmux and logging
 3. Touch ID for sudo, on a machine that has it enabled.
 4. Rerun `make test-agent-sudo` and `dev/tmux-test.sh` after the security fixes.
 
-## Notes for Claude (picking this up in a new session)
+## Handoff notes for agents
 
 This conversation's history isn't available on other machines, so this is the
 context.
@@ -526,7 +526,7 @@ harmlessly ("no password was provided"), and the refusal message shows how the
 command was parsed. A stub askpass that writes `ps`/`/proc` info and exits 1 is
 the safe way to probe; `dev/probe-argv.sh` does exactly that.
 
-**Gotcha.** Claude Code's built-in safety check blocks any Bash command whose
+**Claude Code only.** Claude Code's built-in safety check blocks any Bash command whose
 text contains a destructive removal like `rm -rf /`, even inside a test that
 can't run it. Use `test.sh` for those cases, or use `chown -R nobody /etc` /
 `csrutil disable` as harmless deny probes.

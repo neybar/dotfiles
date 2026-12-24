@@ -46,6 +46,8 @@ diff:
 		  --exclude "README.md" \
 		  --exclude "CLAUDE.md" \
 		  --exclude "AGENTS.md" \
+		  --exclude "/skills" \
+		  --exclude ".grok" \
 		  --exclude ".agents" \
 		  --exclude ".codex" \
 		  --exclude ".cursor" \
@@ -64,7 +66,7 @@ diff-long:
 	@echo "Detailed diffs for changed dotfiles:"
 	@bash -c 'for file in {,.}*; do \
 	  case "$$file" in \
-	    .|..|.git|.claude|claude|.DS_Store|.gitignore|.gitconfig|.zshrc.local|Brewfile|.osx|Makefile|README.md|CLAUDE.md|AGENTS.md|.agents|.codex|.cursor|.beads|.beads.gate.lock|LICENSE*|oh-my-zsh|zsh_custom|init|agent-sudo|archive|.zshrc) continue ;; \
+	    .|..|.git|.claude|claude|.DS_Store|.gitignore|.gitconfig|.zshrc.local|Brewfile|.osx|Makefile|README.md|CLAUDE.md|AGENTS.md|skills|.grok|.agents|.codex|.cursor|.beads|.beads.gate.lock|LICENSE*|oh-my-zsh|zsh_custom|init|agent-sudo|archive|.zshrc) continue ;; \
 	  esac; \
 	  [ -f "$$file" ] || continue; \
 	  [ -f "$$HOME/$$file" ] || continue; \
@@ -88,6 +90,8 @@ copy:
 		  --exclude "README.md" \
 		  --exclude "CLAUDE.md" \
 		  --exclude "AGENTS.md" \
+		  --exclude "/skills" \
+		  --exclude ".grok" \
 		  --exclude ".agents" \
 		  --exclude ".codex" \
 		  --exclude ".cursor" \
@@ -104,7 +108,7 @@ copy:
 	@[ -f ~/.zshrc.local ] || cp $(CURDIR)/.zshrc.local ~/.zshrc.local
 	@ln -sfn $(CURDIR)/.zshrc ~/.zshrc
 
-install: copy bootstrap-omz sync-agent-sudo sync-claude sync-iterm sync-fonts sync-terminal
+install: copy bootstrap-omz sync-agent-sudo sync-skills sync-claude sync-iterm sync-fonts sync-terminal
 	# @/bin/zsh ~/.zshrc
 	@if command -v vim >/dev/null 2>&1; then \
 		echo "vim: updating plugins"; \
@@ -182,11 +186,15 @@ CCSTATUSLINE_DIR ?= $(HOME)/.config/ccstatusline
 AGENTS_DIR ?= $(HOME)/.agents
 GROK_DIR ?= $(HOME)/.grok
 
-# Install only global skills. Other .agents/skills entries are project-local.
+# Colon-separated so paths can include spaces.
+export SKILL_DIRS ?= $(AGENTS_DIR)/skills:$(CLAUDE_DIR)/skills:$(GROK_DIR)/skills
+
 sync-skills:
-	@set -e; for root in "$(AGENTS_DIR)" "$(CLAUDE_DIR)" "$(GROK_DIR)"; do \
-		mkdir -p "$$root/skills/endsession"; \
-		rsync -ac .agents/skills/endsession/ "$$root/skills/endsession/"; \
+	@set -eu; set -f; IFS=:; test -n "$$SKILL_DIRS"; \
+	for dest in $$SKILL_DIRS; do \
+		test -n "$$dest"; \
+		mkdir -p "$$dest"; \
+		rsync -ac skills/ "$$dest/"; \
 	done
 
 test-skills:
@@ -199,21 +207,25 @@ test-skills:
 		touch "$$tmp/$$root/skills/unrelated"; \
 	done; \
 	for pass in 1 2; do \
-		$(MAKE) sync-skills AGENTS_DIR="$$tmp/.agents" CLAUDE_DIR="$$tmp/.claude" GROK_DIR="$$tmp/.grok"; \
+		$(MAKE) sync-skills SKILL_DIRS="$$tmp/.agents/skills:$$tmp/.claude/skills:$$tmp/.grok/skills"; \
 		for root in .agents .claude .grok; do \
-			diff -r .agents/skills/endsession "$$tmp/$$root/skills/endsession"; \
+			for skill in skills/*; do \
+				test -f "$$skill/SKILL.md"; \
+				diff -r "$$skill" "$$tmp/$$root/$$skill"; \
+			done; \
 			test -f "$$tmp/$$root/skills/unrelated"; \
 			test ! -e "$$tmp/$$root/skills/beads"; \
 		done; \
-	done
+	done; \
+	$(MAKE) sync-skills SKILL_DIRS="$$tmp/another agent"; \
+	diff -r skills "$$tmp/another agent"
 
-sync-claude: sync-skills
+sync-claude:
 	@if ! command -v jq >/dev/null 2>&1; then \
 		echo "\033[0;31mclaude: skipped, jq not installed (brew install jq / apt install jq), then make sync-claude\033[0m"; \
 		exit 0; \
 	fi; \
-	mkdir -p "$(CLAUDE_DIR)/skills"; \
-	rsync -a claude/skills/ "$(CLAUDE_DIR)/skills/"; \
+	mkdir -p "$(CLAUDE_DIR)"; \
 	cp claude/statusline.sh "$(CLAUDE_DIR)/statusline.sh"; \
 	mkdir -p "$(CCSTATUSLINE_DIR)"; \
 	[ ! -f "$(CCSTATUSLINE_DIR)/settings.json" ] || cp "$(CCSTATUSLINE_DIR)/settings.json" "$(CCSTATUSLINE_DIR)/settings.json.prev"; \
@@ -226,7 +238,7 @@ sync-claude: sync-skills
 	cp "$(CLAUDE_DIR)/settings.json" "$(CLAUDE_DIR)/settings.json.prev"; \
 	if jq -s 'reduce .[] as $$f ({}; . * $$f)' "$(CLAUDE_DIR)/settings.json" $$files > "$(CLAUDE_DIR)/settings.json.new"; then \
 		mv "$(CLAUDE_DIR)/settings.json.new" "$(CLAUDE_DIR)/settings.json"; \
-		echo "claude: settings and skills synced"; \
+		echo "claude: settings synced"; \
 	else \
 		rm -f "$(CLAUDE_DIR)/settings.json.new"; \
 		echo "\033[0;31mclaude: merge failed (is $(CLAUDE_DIR)/settings.json valid JSON?); left unchanged\033[0m"; \

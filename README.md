@@ -4,14 +4,17 @@
 
 ### Global agent skills
 
-Run `make sync-skills` to copy [endsession](.agents/skills/endsession/SKILL.md) into
-`~/.agents/skills` (Codex), `~/.claude/skills` and `~/.grok/skills`. Both `make install`
-and `make sync-claude` include this step. Edit the source in this repo and rerun the
-target to refresh installed copies. Other agents can load the same `endsession/` folder
-from their own skill directory.
+Run `make sync-skills` to install [endsession](skills/endsession/SKILL.md) and
+[refine-bd](skills/refine-bd/SKILL.md) into `~/.agents/skills`, `~/.claude/skills` and
+`~/.grok/skills`. To override the destinations, use a colon-separated list, e.g.
+`make sync-skills SKILL_DIRS="$HOME/.agents/skills:$HOME/.other/skills"`.
 
-Ask the agent to run `endsession` when wrapping up. Use `/endsession` in Claude Code or
-`$endsession` in Codex.
+Add global skills under `skills/<name>/SKILL.md`. Run `make test-skills` to check the
+installation in a temporary directory. `make install` runs `sync-skills` independently
+of `sync-claude`. Project-only skills stay in `.agents/skills/`.
+
+Ask your agent to run `refine-bd` with an issue ID or `endsession` when wrapping up.
+For example, use `/endsession` in Claude Code or `$endsession` in Codex.
 
 ### ZSH
 

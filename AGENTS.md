@@ -2,7 +2,7 @@
 
 Personal dotfiles for both macOS and Linux (both are first-class targets; changes must work on each), forked long ago from mathiasbynens/dotfiles. Shell is zsh + oh-my-zsh + powerlevel10k. See `README.md` for user-facing setup docs.
 
-This file is the **root agent instructions** for every tool (Claude Code, Codex, Cursor): `CLAUDE.md` imports it and adds only Claude Code-specific rules. Neither is copied into `~`, nor are the agent-tool dirs `.agents/`, `.codex/`, `.cursor/`, `.beads/` (all excluded in the `Makefile`).
+This file is the **root agent instructions** for every tool (including Claude Code, Codex, Cursor and Grok Build): `CLAUDE.md` imports it and adds only Claude Code-specific rules. Neither is copied into `~`, nor are the agent-tool dirs `.agents/`, `.codex/`, `.cursor/`, `.grok/`, `.beads/` (all excluded in the `Makefile`).
 
 ## Never leak secrets
 
@@ -31,6 +31,11 @@ This repo is **public**. No tokens, passwords, API keys, private keys, private I
 
 `agent-sudo/` (installed as root by `make install`) routes sudo from AI agents through a per-command approval prompt; `bin/sudo` is the shim that sits ahead of `/usr/bin/sudo` in PATH. It is security-sensitive: run `make test-agent-sudo` after any change, and read `agent-sudo/README.md` and `agent-sudo/TESTING.md` first.
 
+## Shared skills
+
+Edit global skills in `skills/<name>/SKILL.md`. Run `make test-skills` and `make sync-skills`.
+Keep project-local skills in `.agents/skills/` and harness-specific settings in their own directories.
+
 ## Claude Code config
 
 `claude/` holds the shared `~/.claude` config; `make sync-claude` (part of `make install`) installs it. `settings.json` is jq-merged into `~/.claude/settings.json` (repo keys win, other keys are kept; the previous file is saved as `settings.json.prev`), so it is not copied by `make copy`. `settings.darwin.json` (iTerm `cc-status` hooks) is merged only on macOS when `~/.config/iterm2/cc-status` exists. Needs `jq`; skipped with a message when missing. The ccstatusline layout is `claude/ccstatusline.json`, which overwrites `~/.config/ccstatusline/settings.json` (previous saved as `settings.json.prev`); if you change the layout with `npx ccstatusline`, copy it back into the repo. Don't put machine- or project-specific settings (permissions, `autoMode`) there.
@@ -56,7 +61,7 @@ No private keys on disk; everything comes from the 1Password SSH agent (`zsh_cus
 
 ## Non-interactive shell
 
-Agent shells have no TTY: a command that prompts hangs. `cp`/`mv`/`rm` may be aliased to `-i` on some machines. Use `cp -f`, `mv -f`, `rm -f`; use `rm -rf` only on a path the user named in this turn. Other prompters: `ssh`/`scp -o BatchMode=yes`, `apt-get -y`, `HOMEBREW_NO_AUTO_UPDATE=1 brew ...`.
+When the shell lacks an interactive terminal, avoid commands that prompt. `cp`/`mv`/`rm` may be aliased to `-i` on some machines. Use `cp -f`, `mv -f`, `rm -f`; use `rm -rf` only on a path the user named in this turn. Other prompters: `ssh`/`scp -o BatchMode=yes`, `apt-get -y`, `HOMEBREW_NO_AUTO_UPDATE=1 brew ...`.
 
 ## Beads in this repo
 
@@ -68,9 +73,9 @@ This section beats the generated Codex block below, the Cursor rule `.cursor/rul
 - **Server unreachable**: never `bd init`, start, or create a local or embedded database (it splits the history). Do the work and note in your report what to file, claim or close.
 - **Never commit `.beads/issues.jsonl`** or any JSONL export, and never run `bd dolt push`/`pull` (there are no Dolt remotes).
 - **Git follows "Other" above** (agents may commit, push feature branches and open PRs; never `master`), whatever a Beads profile or session-close checklist says about needing authorization. This is about git only: still never `bd dolt push`/`pull`.
-- Claude Code loads Beads context from the SessionStart hook in `.claude/settings.json`, Codex from `.codex/hooks.json`, Cursor from `.cursor/hooks.json`; rerun `bd prime` only if the context is stale.
+- Claude Code loads Beads context from the SessionStart hook in `.claude/settings.json`, Codex from `.codex/hooks.json`, Cursor from `.cursor/hooks.json`; run `bd prime` when context is missing or stale, including on agents without a session hook.
 - `bd setup <tool>` rewrites these files: never rerun `bd setup claude` (it re-adds a Beads block to `CLAUDE.md`); `--check` is safe (its "no beads section" warning is expected); `--stealth` adds a second hook; `--remove` deletes the hook. Never edit between the `BEGIN/END` markers of a generated block. `bd setup cursor` also deletes anything after its `END` marker, so the Cursor-side override lives in its own file, `.cursor/rules/repo-beads-override.mdc`; keep it there.
-- Persistent project knowledge goes in `bd remember`, not ad hoc memory files. Edit `/endsession` in `.agents/skills/endsession/` and run `make sync-skills` to refresh global copies. Keep `/refine-bd` in `claude/skills/`.
+- Persistent project knowledge goes in `bd remember`, not ad hoc memory files.
 
 <!-- BEGIN BEADS CODEX SETUP: generated by bd setup codex -->
 ## Beads Issue Tracker

@@ -1,7 +1,6 @@
 ---
+name: refine-bd
 description: Refine a Beads issue or epic so it is the right approach, fits the codebase, and is detailed enough for an AI agent to implement later. Takes an optional issue id; defaults to the most recently created issue or epic.
-argument-hint: "[issue-id]"
-allowed-tools: Read, Grep, Glob, Bash(bd *), Bash(git log*), Bash(git show*), Bash(ls *)
 ---
 
 # Refine a Beads issue or epic
@@ -11,13 +10,14 @@ integrates well with the codebase. Make sure each task has all the detail an AI 
 to implement it properly later. If anything is too complex or too large, split it into smaller
 issues. Make sure the dependencies between tasks (inside the tree and to other issues) make sense.
 
-Planning only: change issues, not code. Follow the repo's Beads rules first (AGENTS.md, CLAUDE.md; they win over
-`bd prime` on any conflict): server/env settings, `--actor`, and anything it forbids. Never use `bd edit` (it opens
-an editor and blocks).
+Only change issues. Follow the project's Beads instructions for connection settings,
+identity and permitted operations. Load `bd prime` when context is missing or stale.
+If Beads is unavailable, report the blocker and proposed changes. Never initialize
+a replacement database or launch the interactive `bd edit` command.
 
 ## 1. Pick the target
 
-- If `$ARGUMENTS` names an issue id, use it.
+- If the user supplied an issue ID, use it.
 - Otherwise take the newest issue: `bd list --sort created --limit 1 --brief --json` (newest first).
   If it has a `parent`, walk up with `bd show <parent> --json` until there is none, so a freshly
   created epic is refined as a whole rather than its last child.
@@ -75,15 +75,9 @@ is lost.
 
 ## 6. Tag model and effort
 
-Tag every implementable issue (not epics) with the cheapest model and thinking effort that can
-finish it cold from its description, so later work doesn't burn tokens on an oversized model. A
-well-specified issue needs less model: refine first, then tag.
-
-| Model | Use for |
-|---|---|
-| `haiku` | Mechanical, fully specified: docs, config keys, renames, wiring an existing pattern, simple tests |
-| `sonnet` | Most well-specified features and bugs in one area; standard unit/E2E tests |
-| `opus` | Cross-cutting or subtle work: async/timing/animation/state lifecycles, performance on constrained hardware, design judgment, bugs whose cause isn't known yet |
+Estimate effort for each implementable issue after refining it. Skip epics. If the
+project or user provides a model mapping, select the least expensive suitable model.
+Otherwise leave model labels unchanged and report the effort estimate alone.
 
 | Effort | Use for |
 |---|---|
@@ -92,13 +86,10 @@ well-specified issue needs less model: refine first, then tag.
 | `high` | Many interacting parts, tricky invariants, or a "verify first" investigation |
 | `xhigh` | Rare: hard algorithms or concurrency where mistakes are subtle and costly |
 
-Never tag `max`; that is the user's call. If the repo or user names other model ids, use those.
-
-- Apply as labels, replacing any old ones:
-  `bd update <id> --remove-label model:<old> --remove-label effort:<old> --add-label model:<m> --add-label effort:<e>`
-  (check current labels with `bd label list <id>`).
-- If an issue only rates `opus`/`high` because it is vague or large, fix that first (step 4 or 5);
-  the tag should reflect inherent difficulty, not missing detail.
+Reserve `max` for the user. Follow project label conventions. Check `bd label list <id>`
+and update effort with `bd update <id> --remove-label effort:<old> --add-label effort:<new>`.
+Omit the removal for a missing label. Apply the same pattern to model labels only
+when a mapping exists. Verify updates with `bd show <id>`.
 
 ## 7. Report
 
