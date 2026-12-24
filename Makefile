@@ -2,7 +2,7 @@
 # Makefile to copy dotfiles into place
 #
 .PHONY: fetch copy diff diff-long install update clean unlink bootstrap-omz update-omz \
-	sync-agent-sudo install-agent-sudo test-agent-sudo test-skills sync-skills sync-claude sync-iterm sync-fonts sync-terminal
+	sync-agent-sudo install-agent-sudo test-agent-sudo test-beads test-skills sync-skills sync-claude sync-iterm sync-fonts sync-terminal
 
 update: fetch install update-omz
 
@@ -191,11 +191,46 @@ export SKILL_DIRS ?= $(AGENTS_DIR)/skills:$(CLAUDE_DIR)/skills:$(GROK_DIR)/skill
 
 sync-skills:
 	@set -eu; set -f; IFS=:; test -n "$$SKILL_DIRS"; \
-	for dest in $$SKILL_DIRS; do \
-		test -n "$$dest"; \
-		mkdir -p "$$dest"; \
-		rsync -ac skills/ "$$dest/"; \
+	set -- $$SKILL_DIRS; set +f; unset IFS; \
+	primary=$$1; shift; test -n "$$primary"; \
+	mkdir -p "$$primary"; primary=$$(cd "$$primary" && pwd -P); \
+	for src in skills/*; do \
+		test -f "$$src/SKILL.md"; \
+		if [ -L "$$primary/$${src##*/}" ]; then echo "Primary skill must be a directory: $$src" >&2; exit 1; fi; \
+	done; \
+	rsync -ac skills/ "$$primary/"; \
+	for dest do \
+		test -n "$$dest"; mkdir -p "$$dest"; \
+		for src in skills/*; do \
+			name=$$(basename "$$src"); target="$$primary/$$name"; link="$$dest/$$name"; \
+			if [ "$$link" -ef "$$target" ]; then continue; fi; \
+			if [ -L "$$link" ]; then echo "Unexpected link at $$link" >&2; exit 1; fi; \
+			if [ -e "$$link" ]; then \
+				diff -qr "$$target" "$$link" || { echo "Resolve local differences in $$link before syncing" >&2; exit 1; }; \
+				backup=$$(mktemp -d "$$dest/../skills-backup.XXXXXX"); \
+				mv "$$link" "$$backup/"; echo "Saved $$name in $$backup"; \
+			fi; \
+			ln -s "$$target" "$$link"; \
+		done; \
 	done
+
+# Exercise the same project queries used by both skills without changing issues.
+BD ?= bd
+test-beads:
+	@set -eu; \
+	check_bd() { "$(BD)" --readonly "$$@" >/dev/null; }; \
+	check_bd prime; \
+	check_bd ready --json; \
+	check_bd list --sort created --limit 1 --brief --json; \
+	check_bd memories skills; \
+	check_bd search skills --json; \
+	check_bd show dotfiles-br8 --json; \
+	check_bd list --parent dotfiles-br8 --all --json; \
+	check_bd label list dotfiles-br8; \
+	check_bd dep list dotfiles-br8 --json; \
+	check_bd dep tree dotfiles-br8; \
+	check_bd dep cycles; \
+	echo "Beads read checks passed"
 
 test-skills:
 	@set -eu; \
@@ -203,14 +238,16 @@ test-skills:
 	trap 'rm -rf "$$tmp"' EXIT; \
 	for root in .agents .claude .grok; do \
 		mkdir -p "$$tmp/$$root/skills/endsession"; \
-		echo stale > "$$tmp/$$root/skills/endsession/SKILL.md"; \
+		cp skills/endsession/SKILL.md "$$tmp/$$root/skills/endsession/"; \
 		touch "$$tmp/$$root/skills/unrelated"; \
 	done; \
+	echo stale > "$$tmp/.agents/skills/endsession/SKILL.md"; \
 	for pass in 1 2; do \
 		$(MAKE) sync-skills SKILL_DIRS="$$tmp/.agents/skills:$$tmp/.claude/skills:$$tmp/.grok/skills"; \
 		for root in .agents .claude .grok; do \
 			for skill in skills/*; do \
 				test -f "$$skill/SKILL.md"; \
+				[ "$$root" = .agents ] || test -L "$$tmp/$$root/$$skill"; \
 				diff -r "$$skill" "$$tmp/$$root/$$skill"; \
 			done; \
 			test -f "$$tmp/$$root/skills/unrelated"; \
@@ -218,7 +255,10 @@ test-skills:
 		done; \
 	done; \
 	$(MAKE) sync-skills SKILL_DIRS="$$tmp/another agent"; \
-	diff -r skills "$$tmp/another agent"
+	diff -r skills "$$tmp/another agent"; \
+	mkdir -p "$$tmp/conflict/endsession"; echo local > "$$tmp/conflict/endsession/custom"; \
+	if $(MAKE) sync-skills SKILL_DIRS="$$tmp/.agents/skills:$$tmp/conflict" >/dev/null 2>&1; then exit 1; fi; \
+	grep -qx local "$$tmp/conflict/endsession/custom"
 
 sync-claude:
 	@if ! command -v jq >/dev/null 2>&1; then \
