@@ -1,18 +1,14 @@
 ---
 name: endsession
-description: Wrap up a work session. Update the project's documentation with what changed or was learned, save new memories and refine or purge stale ones, and record or ask about any unfinished tasks so the next session can pick up cleanly. Run when James types /endsession.
-disable-model-invocation: true
+description: Wrap up a session when explicitly asked to run endsession or prepare a session handoff. Update shared knowledge, reconcile memories and record unfinished work.
 ---
 
 # End of session
 
-James runs this when he is about to step away (end of day, bed, leaving), so he may not have time to work
-through anything. It is a sync-up: the next session (yours or another agent's) should start with everything this
-one learned, and nothing should be lost or left half-done without a note. You don't need to ask before updating
-docs, memories or Beads, filing issues, or finishing small loose ends. **But keep him informed:** before each
-change, say in a line what you're changing and why, and list every change in the report. Work through the steps
-below in order, then give one short report. Keep it proportionate: a quick session may need only a line or two
-of edits.
+Run only on an explicit request, such as `/endsession`, `$endsession` or “run endsession”.
+James may be leaving immediately. Make the handoff useful to a different agent with no access
+to this conversation. Announce each change briefly, work within existing permissions and finish
+with one short report. Keep quick sessions proportionate.
 
 ## 1. Review the session
 
@@ -30,9 +26,9 @@ Go back over the whole conversation (and any compaction summary) and list for yo
 
 ## 2. Update the documentation
 
-Find where this project keeps its knowledge: `CLAUDE.md`, `AGENTS.md`, `README.md`, notes or log files the session
-used, and any file the project instructions point to (some projects say which file is the shared copy for other
-agents). Read the relevant parts before editing.
+Read the applicable project instructions and follow their pointers to shared documentation
+(e.g. `AGENTS.md`, `README.md` or a project log). Check harness-specific instructions for local
+rules. Put shared knowledge in the project's canonical location so other agents can find it.
 
 - Put each item from step 1 where a future agent would look for it: the section that covers that topic, a
   status table, a "done" row, an open-items list. Edit existing text rather than appending duplicates, and fix
@@ -46,31 +42,34 @@ agents). Read the relevant parts before editing.
 
 ## 3. Save, refine and purge memories
 
-Use the memory system described in your system prompt (its directory, file format, types and the `MEMORY.md`
-index). Then:
+Use the project's designated store for project knowledge. In Beads projects, check
+`bd memories <keyword>` before using `bd remember` for durable project facts. Use
+`bd forget` for obsolete entries when authorized. Apply the connection and identity
+rules in step 4 to all Beads operations.
 
-- **Save** what the session taught that a future session needs and the project docs don't hold: especially
-  feedback (with **Why:** and **How to apply:**), facts about James, and pointers to external resources.
-- **Refine** existing memories the session changed or sharpened. Update the file in place; don't add a second
-  one that half-overlaps.
-- **Purge** memories that turned out wrong, are superseded, describe finished one-off work, or are now fully
-  recorded in the project docs. Remove their `MEMORY.md` lines too.
-- Check every memory that names a file, path, flag or command still matches reality; fix or drop it if not.
-- Convert relative dates ("yesterday", "next week") to absolute ones.
-- **Beads memories**: in a Beads project (a `.beads/` directory, or its agent docs say so), save project facts
-  with `bd remember "..."` instead of the memory directory (check for duplicates with `bd memories <keyword>` first;
-  remove wrong or superseded ones with `bd forget`). Keep only facts about James and cross-project feedback in
-  the memory system.
+For personal preferences and cross-project feedback, use the current agent's supported
+memory interface if writable. Follow its own scope, format and indexing rules. If memory
+is unavailable or read-only, include any important unsaved feedback in the report.
+Never invent a memory directory, edit another agent's private store or put personal
+details in shared project files.
+
+- Save durable corrections with the reason and how to apply them. Include useful resource
+  pointers and use absolute dates.
+- Check relevant existing entries against current files, paths, flags and commands.
+  Update in place, avoid duplicates and retire superseded or completed one-off entries
+  when permitted. Keep any required index consistent.
+- Verify changes where possible. Distinguish proposed changes from saved ones.
 
 ## 4. Handle unfinished work
 
 For each loose end from step 1, decide:
 
 - **Small and safe, nothing to decide**: just do it now, and say so.
-- **Clear next step, nothing to decide**: write it in the project's open-items or status section (in a Beads
+- **Clear next step, nothing to decide**: write it in the project's designated tracker or open-items section (in a Beads
   project, a Beads issue instead; see below) with enough context to resume cold (what, where it stands, the exact next command or question, what's waiting on whom).
-- **Needs James's call** (keep it, drop it, do it now, which option): ask him. Batch the questions with
-  AskUserQuestion (up to 4 per call; give each one enough context to stand alone), then record his answers.
+- **Needs James's call**: batch up to four self-contained questions using the available
+  question tool or plain chat. Record answers when available. If unanswered, leave the
+  decision open with enough context to resume and finish the rest of the handoff.
 - **Something he asks you to finish now**: do it, then update the docs again.
 
 **In a Beads project**, record work in Beads, not docs. Follow the project's Beads rules (agent docs and
@@ -83,10 +82,10 @@ For each loose end from step 1, decide:
   real blockers. Don't leave them only in the chat.
 - **Session close protocol**: run the close steps the project's `bd prime` output lists (tests,
   `git status`, and any Beads sync it requires), and nothing it forbids. The project's own agent docs
-  (AGENTS.md, CLAUDE.md) win over `bd prime` on any conflict: some projects use a shared server with no sync
+  win over `bd prime` on any conflict: some projects use a shared server with no sync
   step (no `bd dolt push`) or forbid committing JSONL exports.
-- **Verify the writes landed**: `bd show <id>` on what you changed. If the Beads server or database is
-  unreachable, don't create a local one; list in the report exactly what to file, update or close.
+- **Verify the writes landed**: `bd show <id>` on what you changed. If the CLI or database is
+  unavailable or incompatible, don't create a local one; list in the report exactly what to file, update or close.
 
 Don't start destructive, irreversible or outward-facing actions (deleting, publishing, sending, copying to a
 server) on the strength of this skill alone; those still need his explicit go-ahead.

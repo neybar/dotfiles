@@ -2,6 +2,17 @@
 
 ## Installation
 
+### Global agent skills
+
+Run `make sync-skills` to copy [endsession](.agents/skills/endsession/SKILL.md) into
+`~/.agents/skills` (Codex), `~/.claude/skills` and `~/.grok/skills`. Both `make install`
+and `make sync-claude` include this step. Edit the source in this repo and rerun the
+target to refresh installed copies. Other agents can load the same `endsession/` folder
+from their own skill directory.
+
+Ask the agent to run `endsession` when wrapping up. Use `/endsession` in Claude Code or
+`$endsession` in Codex.
+
 ### ZSH
 
 The dotfiles use ZSH with [oh-my-zsh](https://ohmyzsh.sh/). To get started, install oh-my-zsh:

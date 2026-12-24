@@ -2,7 +2,7 @@
 # Makefile to copy dotfiles into place
 #
 .PHONY: fetch copy diff diff-long install update clean unlink bootstrap-omz update-omz \
-	sync-agent-sudo install-agent-sudo test-agent-sudo sync-claude sync-iterm sync-fonts sync-terminal
+	sync-agent-sudo install-agent-sudo test-agent-sudo test-skills sync-skills sync-claude sync-iterm sync-fonts sync-terminal
 
 update: fetch install update-omz
 
@@ -179,7 +179,35 @@ sync-terminal:
 # If you change the layout with `npx ccstatusline`, copy it back into the repo.
 CLAUDE_DIR ?= $(HOME)/.claude
 CCSTATUSLINE_DIR ?= $(HOME)/.config/ccstatusline
-sync-claude:
+AGENTS_DIR ?= $(HOME)/.agents
+GROK_DIR ?= $(HOME)/.grok
+
+# Install only global skills. Other .agents/skills entries are project-local.
+sync-skills:
+	@set -e; for root in "$(AGENTS_DIR)" "$(CLAUDE_DIR)" "$(GROK_DIR)"; do \
+		mkdir -p "$$root/skills/endsession"; \
+		rsync -ac .agents/skills/endsession/ "$$root/skills/endsession/"; \
+	done
+
+test-skills:
+	@set -eu; \
+	tmp=$$(mktemp -d); \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	for root in .agents .claude .grok; do \
+		mkdir -p "$$tmp/$$root/skills/endsession"; \
+		echo stale > "$$tmp/$$root/skills/endsession/SKILL.md"; \
+		touch "$$tmp/$$root/skills/unrelated"; \
+	done; \
+	for pass in 1 2; do \
+		$(MAKE) sync-skills AGENTS_DIR="$$tmp/.agents" CLAUDE_DIR="$$tmp/.claude" GROK_DIR="$$tmp/.grok"; \
+		for root in .agents .claude .grok; do \
+			diff -r .agents/skills/endsession "$$tmp/$$root/skills/endsession"; \
+			test -f "$$tmp/$$root/skills/unrelated"; \
+			test ! -e "$$tmp/$$root/skills/beads"; \
+		done; \
+	done
+
+sync-claude: sync-skills
 	@if ! command -v jq >/dev/null 2>&1; then \
 		echo "\033[0;31mclaude: skipped, jq not installed (brew install jq / apt install jq), then make sync-claude\033[0m"; \
 		exit 0; \
