@@ -12,6 +12,15 @@ with one short report. Keep quick sessions proportionate.
 
 ## 1. Review the session
 
+**In Beads projects**, follow the project connection and identity rules from step 4 first.
+Beads is shared project memory. Before proceeding, verify a live issue query and read
+related issues and `bd memories <keyword>`. A startup hook or failed search cannot establish
+that no history exists. On failure, check connectivity, authentication and client compatibility.
+Try a matching CLI for schema skew and retry the query. Never create a substitute database
+or migrate a shared one without approval. If still blocked, pause dependent work, explain the
+specific remedy and list pending operations. After recovery, reread state before retrying writes
+to avoid duplicates. Verify saved changes by reading them back.
+
 Go back over the whole conversation (and any compaction summary) and list for yourself:
 
 - **Facts learned**: names, places, dates, paths, settings, decisions James made.
@@ -84,8 +93,8 @@ For each loose end from step 1, decide:
   `git status`, and any Beads sync it requires), and nothing it forbids. The project's own agent docs
   win over `bd prime` on any conflict: some projects use a shared server with no sync
   step (no `bd dolt push`) or forbid committing JSONL exports.
-- **Verify the writes landed**: `bd show <id>` on what you changed. If the CLI or database is
-  unavailable or incompatible, don't create a local one; list in the report exactly what to file, update or close.
+- **Verify the writes landed**: `bd show <id>` on what you changed. Confirm memory changes with
+  `bd memories <keyword>`. If synchronization fails, follow step 1 and mark the handoff incomplete.
 
 Don't start destructive, irreversible or outward-facing actions (deleting, publishing, sending, copying to a
 server) on the strength of this skill alone; those still need his explicit go-ahead.

@@ -12,8 +12,15 @@ issues. Make sure the dependencies between tasks (inside the tree and to other i
 
 Only change issues. Follow the project's Beads instructions for connection settings,
 identity and permitted operations. Load `bd prime` when context is missing or stale.
-If Beads is unavailable, report the blocker and proposed changes. Never initialize
-a replacement database or launch the interactive `bd edit` command.
+Avoid the interactive `bd edit` command.
+
+Beads is shared project memory. Before proceeding, verify a live issue query and read
+related issues and `bd memories <keyword>`. A startup hook or failed search cannot establish
+that no history exists. On failure, check connectivity, authentication and client compatibility.
+Try a matching CLI for schema skew and retry the query. Never create a substitute database
+or migrate a shared one without approval. If still blocked, pause dependent work, explain the
+specific remedy and list pending operations. After recovery, reread state before retrying writes
+to avoid duplicates. Verify saved changes by reading them back.
 
 ## 1. Pick the target
 
