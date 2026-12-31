@@ -2,7 +2,7 @@
 # Makefile to copy dotfiles into place
 #
 .PHONY: fetch copy diff diff-long install update clean unlink bootstrap-omz update-omz \
-	sync-agent-sudo install-agent-sudo test-agent-sudo test-beads test-skills sync-skills sync-claude sync-iterm sync-fonts sync-terminal
+	sync-agent-sudo install-agent-sudo test-agent-sudo test-beads test-skills sync-skills sync-agent-guidance sync-claude sync-iterm sync-fonts sync-terminal
 
 update: fetch install update-omz
 
@@ -108,7 +108,7 @@ copy:
 	@[ -f ~/.zshrc.local ] || cp $(CURDIR)/.zshrc.local ~/.zshrc.local
 	@ln -sfn $(CURDIR)/.zshrc ~/.zshrc
 
-install: copy bootstrap-omz sync-agent-sudo sync-skills sync-claude sync-iterm sync-fonts sync-terminal
+install: copy bootstrap-omz sync-agent-sudo sync-agent-guidance sync-claude sync-iterm sync-fonts sync-terminal
 	# @/bin/zsh ~/.zshrc
 	@if command -v vim >/dev/null 2>&1; then \
 		echo "vim: updating plugins"; \
@@ -189,6 +189,9 @@ GROK_DIR ?= $(HOME)/.grok
 # Colon-separated so paths can include spaces.
 export SKILL_DIRS ?= $(AGENTS_DIR)/skills:$(CLAUDE_DIR)/skills:$(GROK_DIR)/skills
 
+sync-agent-guidance: sync-skills
+	@python3 init/sync-agent-guidance.py "$(HOME)"
+
 sync-skills:
 	@set -eu; set -f; IFS=:; test -n "$$SKILL_DIRS"; \
 	set -- $$SKILL_DIRS; set +f; unset IFS; \
@@ -241,6 +244,14 @@ test-skills:
 		cp skills/endsession/SKILL.md "$$tmp/$$root/skills/endsession/"; \
 		touch "$$tmp/$$root/skills/unrelated"; \
 	done; \
+	mkdir -p "$$tmp/.codex"; echo personal > "$$tmp/.codex/AGENTS.md"; \
+	for pass in 1 2; do \
+		python3 init/sync-agent-guidance.py "$$tmp"; \
+	done; \
+	for f in .codex/AGENTS.md .claude/CLAUDE.md .gemini/GEMINI.md .grok/AGENTS.md; do \
+		test "$$(grep -c 'beads-init/SKILL.md' "$$tmp/$$f")" = 1; \
+	done; \
+	grep -qx personal "$$tmp/.codex/AGENTS.md"; \
 	echo stale > "$$tmp/.agents/skills/endsession/SKILL.md"; \
 	for pass in 1 2; do \
 		$(MAKE) sync-skills SKILL_DIRS="$$tmp/.agents/skills:$$tmp/.claude/skills:$$tmp/.grok/skills"; \

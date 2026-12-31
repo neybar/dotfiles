@@ -4,7 +4,14 @@
 
 ### Global agent skills
 
-Run `make sync-skills` to install [endsession](skills/endsession/SKILL.md) and
+Run `make sync-agent-guidance` to install the shared skills and a short
+[global instruction](init/agent-guidance.md) for Codex, Claude Code, Gemini CLI
+and Grok. It points to [beads-init](skills/beads-init/SKILL.md) before tracker
+setup, including in empty directories. The Python 3 installer preserves text
+outside its marked block. Restart existing sessions to load the new guidance.
+`make install` includes this step. Direct shell commands remain unchanged.
+
+Run `make sync-skills` to install [beads-init](skills/beads-init/SKILL.md), [endsession](skills/endsession/SKILL.md) and
 [refine-bd](skills/refine-bd/SKILL.md) into `~/.agents/skills` and link individual skills from
 `~/.claude/skills` and `~/.grok/skills`. The first directory holds the files. Later
 directories get links. Matching copies are backed up beside the skills directory.
